@@ -14,7 +14,7 @@ button:hover{background:#355667}button:focus-visible,input:focus-visible{outline
 button.pri{background:var(--ac);color:#1d1405;font-weight:600}button.pri:hover{background:#ffc47c}
 button.on{background:var(--ac);color:#1d1405}
 button:disabled{opacity:.4;cursor:default}
-input{font:600 1.4rem system-ui;letter-spacing:.3em;text-transform:uppercase;width:7.5ch;padding:.45rem .6rem;border-radius:8px;border:2px solid var(--line);background:#0c161c;color:var(--tx);text-align:center}
+input{font:600 1.4rem system-ui;letter-spacing:.3em;text-transform:uppercase;width:7.5ch;padding:.45rem .6rem;border-radius:8px;border:2px solid var(--line);background:#0c161c;color:var(--tx)}
 .wrap{max-width:980px;margin:0 auto;padding:1.2rem}
 #menu{display:grid;gap:1rem;max-width:560px;margin:2vh auto}
 .card{background:var(--panel);border-radius:14px;padding:1.1rem 1.2rem;border:1px solid var(--line)}
@@ -104,7 +104,7 @@ function att(G,s,by){const b=G.b,p=s+16*by;
  for(const d of KD){const x=s+d;if(!(x&0x88)&&b[x]==6*by)return true}
  for(const d of BD){let x=s+d;while(!(x&0x88)){if(b[x]){if(b[x]==3*by||b[x]==5*by)return true;break}x+=d}}
  for(const d of RD){let x=s+d;while(!(x&0x88)){if(b[x]){if(b[x]==4*by||b[x]==5*by)return true;break}x+=d}}
- return false}
+ return true}
 
 function gen(G,capOnly){const b=G.b,t=G.t,out=[];
  for(let s=0;s<128;s++){if(s&0x88){s+=7;continue}
@@ -160,8 +160,8 @@ function search(G,d,a,b,ply){if((++nodes&2047)==0&&Date.now()>deadline)abort=tru
  for(const m of order(G,gen(G))){const u=make(G,m);if(att(G,G.k[me],-me)){unmake(G,m,u);continue}any=true;
   const sc=-search(G,d-1,-b,-a,ply+1);unmake(G,m,u);if(abort)return 0;if(sc>=b)return b;if(sc>a)a=sc}
  if(!any)return att(G,G.k[me],-me)?-30000+ply:0;return a}
-const LV=[{n:'Beginner',d:1,noise:350,ms:1000},{n:'Easy',d:2,noise:120,ms:1000},{n:'Medium',d:3,noise:25,ms:2000},
-          {n:'Hard',d:4,noise:0,ms:2500},{n:'Expert',d:12,noise:0,ms:5000}];
+const LV=[{n:'Beginner',d:1,noise:450,ms:1000,delay:500},{n:'Easy',d:1,noise:350,ms:1000,delay:375},{n:'Medium',d:2,noise:120,ms:1500,delay:250},
+          {n:'Hard',d:3,noise:25,ms:2000,delay:125},{n:'Expert',d:4,noise:0,ms:2500,delay:0}];
 function think(G,lv){let root=order(G,legal(G));if(!root.length)return null;
  abort=false;nodes=0;deadline=Date.now()+lv.ms;let best=root[0];
  if(lv.noise){let bs=-1e9;for(const m of root){const u=make(G,m);let sc=-search(G,lv.d-1,-1e9,1e9,1);unmake(G,m,u);
@@ -193,8 +193,9 @@ function play(m,remote){let s=san(m,LM);const u=make(G,m);keys.push(key(G));LM=l
  if(ov)over=ov;draw=null;render();
  if(mode=='net'&&!remote)act({type:'move',mv:mstr(m),over:ov});
  else if(mode=='ai'&&!over&&G.t!=my)aiTurn()}
-function aiTurn(){const id=gid;thinking=true;render();
- setTimeout(()=>{if(id!=gid)return;const m=think(G,LV[lvl]);thinking=false;if(m&&!over)play(m);else render()},60)}
+function aiTurn(){const id=gid,lv=LV[lvl];thinking=true;render();
+ setTimeout(()=>{if(id!=gid)return;const m=think(G,lv);
+  setTimeout(()=>{if(id!=gid)return;thinking=false;if(m&&!over)play(m);else render()},lv.delay)},60)}
 const canMove=()=>!over&&!thinking&&G.t==my&&(mode=='ai'||(players.w&&players.b));
 
 function render(){
@@ -239,7 +240,7 @@ function act(o){fetch('/api/act',{method:'POST',body:JSON.stringify({...o,code:r
 function connect(code){leave();room=code;mode='net';reset();rm={};players={};show(true);history.replaceState(null,'','#'+code);
  es=new EventSource(`/api/events?code=${code}&pid=${pid}`);
  es.onmessage=e=>onState(JSON.parse(e.data));
- es.onerror=()=>{$('#status').textContent='Connection lost — retrying…'}}
+ es.onerror=()=>$('#status').textContent='Connection lost — retrying…'}
 function onState(d){const c=d.color=='w'?1:d.color=='b'?-1:0;if(c!=my){my=c;flip=c==-1}
  players=d.players;rm=d.rm||{};
  const cur=hist.map(h=>mstr(h.m));
@@ -272,7 +273,7 @@ $('#again').onclick=()=>{if(mode=='net')act({type:'rematch'});else startAI()};
 fetch('/api/info').then(r=>r.json()).then(i=>{info=i;
  if(i.ips.length&&['localhost','127.0.0.1'].includes(location.hostname))
   $('#lan').textContent='Friends on your network should open http://'+i.ips[0]+':'+i.port;
- else $('#lan').textContent='Create a room and share the code with a friend.'}).catch(()=>{});
+ else $('#lan').textContent='Create a room and share the code with friends.'}).catch(()=>{});
 if(/^#[A-Za-z]{4}$/.test(location.hash))join(location.hash.slice(1));
 </script>
 </body>
